@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Itens - Controle de Estoque{% endblock %}
+{% block content %}
+<h3>Cadastro de Itens</h3>
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <form method="post" class="row g-3">
+      <div class="col-md-2"><label class="form-label">SKU</label><input name="codigo_sku" class="form-control" placeholder="FRD-G-01" required></div>
+      <div class="col-md-4"><label class="form-label">Nome</label><input name="nome" class="form-control" required></div>
+      <div class="col-md-3">
+        <label class="form-label">Categoria</label>
+        <select name="categoria" class="form-select" required>
+          <option value="ALIMENTO">ALIMENTO</option>
+          <option value="FRALDA_GERIATRICA">FRALDA_GERIATRICA</option>
+        </select>
+      </div>
+      <div class="col-md-1"><label class="form-label">Tam.</label><input name="tamanho" class="form-control" placeholder="P/M/G/EG"></div>
+      <div class="col-md-2"><label class="form-label">Unid. Consumo</label><input name="unidade_consumo" class="form-control" value="un" required></div>
+      <div class="col-md-2"><label class="form-label">Unid. / Pacote</label><input type="number" min="1" name="unidades_por_pacote" class="form-control" value="1" required></div>
+      <div class="col-md-2"><label class="form-label">Estoque Mínimo</label><input type="number" min="0" name="estoque_minimo" class="form-control" value="10" required></div>
+      <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit">Salvar Item</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="table-responsive bg-white rounded shadow-sm">
+  <table class="table table-striped mb-0">
+    <thead>
+      <tr>
+        <th>ID</th><th>SKU</th><th>Nome</th><th>Categoria</th><th>Tam.</th>
+        <th>Unid./Pct</th><th>Mínimo</th><th>Saldo</th><th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in saldos %}
+      <tr>
+        <td>{{ s.id }}</td>
+        <td>{{ s.codigo_sku }}</td>
+        <td>{{ s.nome }}</td>
+        <td>{{ s.categoria }}</td>
+        <td>{{ s.tamanho or '-' }}</td>
+        <td>{{ s.unidades_por_pacote }}</td>
+        <td>{{ s.estoque_minimo }}</td>
+        <td>{{ s.saldo_unidades }} {{ s.unidade_consumo }}</td>
+        <td class="d-flex gap-1">
+          <a href="{{ url_for('editar_item', item_id=s.id) }}" class="btn btn-sm btn-warning">Editar</a>
+          <form method="post" action="{{ url_for('excluir_item', item_id=s.id) }}" onsubmit="return confirm('Deseja apagar/inativar este item?');">
+            <button type="submit" class="btn btn-sm btn-danger">Apagar</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Movimentações - Controle de Estoque{% endblock %}
+{% block content %}
+<h3>Entradas e Saídas (FEFO)</h3>
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-success text-white">Registrar Entrada</div>
+      <div class="card-body">
+        <form method="post" class="row g-2">
+          <input type="hidden" name="operacao" value="ENTRADA">
+          <div class="col-12">
+            <label class="form-label">Item</label>
+            <select name="item_id" class="form-select" required>
+              {% for i in itens_ativos %}
+                <option value="{{ i.id }}">[{{ i.codigo_sku }}] {{ i.nome }} {{ '(' + i.tamanho + ')' if i.tamanho else '' }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6"><label class="form-label">Quantidade</label><input type="number" min="1" name="quantidade" class="form-control" required></div>
+          <div class="col-md-6 d-flex align-items-end">
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="por_pacotes" id="porPacotes">
+              <label class="form-check-label" for="porPacotes">Quantidade em pacotes</label>
+            </div>
+          </div>
+          <div class="col-md-6"><label class="form-label">Lote</label><input name="codigo_lote" class="form-control" value="LOTE-PADRAO"></div>
+          <div class="col-md-6"><label class="form-label">Validade</label><input type="date" name="data_validade" class="form-control"></div>
+          <div class="col-md-6"><label class="form-label">Origem</label><input name="origem" class="form-control" value="COMPRA"></div>
+          <div class="col-md-6"><label class="form-label">Observação</label><input name="observacao" class="form-control"></div>
+          <div class="col-12"><button class="btn btn-success w-100" type="submit">Confirmar Entrada</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-dark text-white">Registrar Saída (Validade mais próxima primeiro)</div>
+      <div class="card-body">
+        <form method="post" class="row g-2">
+          <input type="hidden" name="operacao" value="SAIDA">
+          <div class="col-12">
+            <label class="form-label">Item</label>
+            <select name="item_id" class="form-select" required>
+              {% for i in itens_ativos %}
+                <option value="{{ i.id }}">[{{ i.codigo_sku }}] {{ i.nome }} — Saldo: {{ i.saldo_unidades }} {{ i.unidade_consumo }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6"><label class="form-label">Qtd. (em unid. de consumo)</label><input type="number" min="1" name="quantidade" class="form-control" required></div>
+          <div class="col-md-6"><label class="form-label">Destino / Ala / Paciente</label><input name="destino_ou_origem" class="form-control" placeholder="Ex.: Ala B"></div>
+          <div class="col-12"><label class="form-label">Observação</label><input name="observacao" class="form-control"></div>
+          <div class="col-12"><button class="btn btn-dark w-100" type="submit">Confirmar Saída FEFO</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h5>Lotes Ativos</h5>
+<div class="table-responsive bg-white rounded shadow-sm mb-4">
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Item</th><th>Tam.</th><th>Lote</th><th>Saldo</th><th>Validade</th><th>Origem</th></tr></thead>
+    <tbody>
+      {% for l in lotes_ativos %}
+      <tr>
+        <td>{{ l.item_nome }}</td><td>{{ l.tamanho or '-' }}</td><td>{{ l.codigo_lote }}</td>
+        <td>{{ l.quantidade_unidades }} {{ l.unidade_consumo }}</td><td>{{ l.data_validade or '-' }}</td><td>{{ l.origem }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h5>Últimas Movimentações (Editar / Excluir)</h5>
+<div class="table-responsive bg-white rounded shadow-sm">
+  <table class="table table-sm table-striped mb-0">
+    <thead>
+      <tr>
+        <th>Data</th><th>Tipo</th><th>Item</th><th>Tam.</th><th>Lote</th>
+        <th>Qtd</th><th>Destino/Origem</th><th>Usuário</th><th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in movs %}
+      <tr>
+        <td>{{ m.data_movimentacao }}</td>
+        <td><span class="badge bg-{{ 'success' if m.tipo == 'ENTRADA' else 'secondary' }}">{{ m.tipo }}</span></td>
+        <td>{{ m.item_nome }}</td>
+        <td>{{ m.tamanho or '-' }}</td>
+        <td>{{ m.codigo_lote }}</td>
+        <td>{{ m.quantidade_unidades }} {{ m.unidade_consumo }}</td>
+        <td>{{ m.destino_ou_origem or '-' }}</td>
+        <td>{{ m.usuario_nome or '-' }}</td>
+        <td class="d-flex gap-1">
+          <a href="{{ url_for('editar_movimentacao', mov_id=m.id) }}" class="btn btn-sm btn-warning">Editar</a>
+          <form method="post" action="{{ url_for('excluir_movimentacao', mov_id=m.id) }}" onsubmit="return confirm('Deseja excluir esta movimentação e recalcular o saldo?');">
+            <button type="submit" class="btn btn-sm btn-danger">Excluir</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

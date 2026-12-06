@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Alertas - Controle de Estoque{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3>Alertas Operacionais</h3>
+  <form method="get" class="d-flex gap-2">
+    <input type="number" min="1" max="365" name="dias" value="{{ dias }}" class="form-control form-control-sm" style="width:90px;">
+    <button class="btn btn-outline-primary btn-sm" type="submit">Filtrar dias</button>
+  </form>
+</div>
+
+<div class="card border-warning mb-3">
+  <div class="card-header bg-warning">Estoque Abaixo do Mínimo</div>
+  <ul class="list-group list-group-flush">
+    {% for i in alertas.estoque_baixo %}
+      <li class="list-group-item">{{ i.nome }} ({{ i.tamanho or '-' }}): <strong>{{ i.saldo_unidades }}</strong> / mín. {{ i.estoque_minimo }} {{ i.unidade_consumo }}</li>
+    {% else %}
+      <li class="list-group-item text-muted">Nenhum item abaixo do estoque mínimo.</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<div class="card border-danger mb-3">
+  <div class="card-header bg-danger text-white">Lotes Vencidos</div>
+  <ul class="list-group list-group-flush">
+    {% for v in alertas.vencidos %}
+      <li class="list-group-item">{{ v.nome }} — Lote {{ v.codigo_lote }} ({{ v.quantidade_unidades }} {{ v.unidade_consumo }}) — Venceu em {{ v.data_validade }}</li>
+    {% else %}
+      <li class="list-group-item text-muted">Nenhum lote vencido com saldo.</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<div class="card border-info">
+  <div class="card-header bg-info">Vencendo em até {{ dias }} dias</div>
+  <ul class="list-group list-group-flush">
+    {% for p in alertas.proximos_vencimento %}
+      <li class="list-group-item">{{ p.nome }} — Lote {{ p.codigo_lote }} ({{ p.quantidade_unidades }} {{ p.unidade_consumo }}) — {{ p.dias_para_vencer }} dia(s) ({{ p.data_validade }})</li>
+    {% else %}
+      <li class="list-group-item text-muted">Nenhum lote próximo do vencimento no prazo informado.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

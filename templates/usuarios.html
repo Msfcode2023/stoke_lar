@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Usuários - Controle de Estoque{% endblock %}
+{% block content %}
+<h3>Gerenciamento de Usuários</h3>
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <form method="post" class="row g-3">
+      <div class="col-md-3"><label class="form-label">Usuário (login)</label><input name="username" class="form-control" required></div>
+      <div class="col-md-4"><label class="form-label">Nome Completo</label><input name="nome" class="form-control" required></div>
+      <div class="col-md-3"><label class="form-label">Senha (mín. 6)</label><input type="password" name="senha" class="form-control" required></div>
+      <div class="col-md-2">
+        <label class="form-label">Perfil</label>
+        <select name="perfil" class="form-select"><option value="OPERADOR">OPERADOR</option><option value="ADMIN">ADMIN</option></select>
+      </div>
+      <div class="col-12"><button class="btn btn-primary" type="submit">Criar Usuário</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="table-responsive bg-white rounded shadow-sm">
+  <table class="table table-striped mb-0">
+    <thead><tr><th>ID</th><th>Usuário</th><th>Nome</th><th>Perfil</th><th>Criado em</th></tr></thead>
+    <tbody>
+      {% for u in lista_usuarios %}
+      <tr><td>{{ u.id }}</td><td>{{ u.username }}</td><td>{{ u.nome }}</td><td>{{ u.perfil }}</td><td>{{ u.criado_em }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

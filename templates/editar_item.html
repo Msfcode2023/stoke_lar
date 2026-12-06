@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Editar Item - Controle de Estoque{% endblock %}
+{% block content %}
+<h3>Editar Item</h3>
+<div class="card shadow-sm">
+  <div class="card-body">
+    <form method="post" class="row g-3">
+      <div class="col-md-2">
+        <label class="form-label">SKU</label>
+        <input name="codigo_sku" class="form-control" value="{{ item.codigo_sku }}" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Nome</label>
+        <input name="nome" class="form-control" value="{{ item.nome }}" required>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Categoria</label>
+        <select name="categoria" class="form-select" required>
+          <option value="ALIMENTO" {{ 'selected' if item.categoria == 'ALIMENTO' else '' }}>ALIMENTO</option>
+          <option value="FRALDA_GERIATRICA" {{ 'selected' if item.categoria == 'FRALDA_GERIATRICA' else '' }}>FRALDA_GERIATRICA</option>
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label class="form-label">Tam.</label>
+        <input name="tamanho" class="form-control" value="{{ item.tamanho or '' }}" placeholder="P/M/G">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Unid. Consumo</label>
+        <input name="unidade_consumo" class="form-control" value="{{ item.unidade_consumo }}" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Unid. / Pacote</label>
+        <input type="number" min="1" name="unidades_por_pacote" class="form-control" value="{{ item.unidades_por_pacote }}" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Estoque Mínimo</label>
+        <input type="number" min="0" name="estoque_minimo" class="form-control" value="{{ item.estoque_minimo }}" required>
+      </div>
+      <div class="col-md-4 d-flex align-items-end gap-2">
+        <button class="btn btn-primary" type="submit">Salvar Alterações</button>
+        <a href="{{ url_for('itens') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

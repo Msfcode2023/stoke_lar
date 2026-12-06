@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Editar Movimentação - Controle de Estoque{% endblock %}
+{% block content %}
+<h3>Editar {{ 'Entrada' if mov.tipo == 'ENTRADA' else 'Saída' }} #{{ mov.id }}</h3>
+<div class="card shadow-sm">
+  <div class="card-body">
+    <p class="mb-3">
+      <strong>Item:</strong> {{ mov.item_nome }} {{ '(' + mov.tamanho + ')' if mov.tamanho else '' }} |
+      <strong>Tipo:</strong> {{ mov.tipo }} |
+      <strong>Unidade:</strong> {{ mov.unidade_consumo }} (1 pct = {{ mov.unidades_por_pacote }} {{ mov.unidade_consumo }})
+    </p>
+
+    <form method="post" class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label">Quantidade</label>
+        <input type="number" min="1" name="quantidade" class="form-control" value="{{ mov.quantidade_unidades }}" required>
+      </div>
+
+      {% if mov.tipo == 'ENTRADA' %}
+      <div class="col-md-4 d-flex align-items-end">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="por_pacotes" id="porPacotesEdit">
+          <label class="form-check-label" for="porPacotesEdit">Quantidade informada em pacotes</label>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Lote</label>
+        <input name="codigo_lote" class="form-control" value="{{ mov.codigo_lote }}" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Validade</label>
+        <input type="date" name="data_validade" class="form-control" value="{{ mov.data_validade or '' }}">
+      </div>
+      {% else %}
+      <div class="col-md-4">
+        <label class="form-label">Lote de Origem</label>
+        <input class="form-control" value="{{ mov.codigo_lote }}" disabled>
+      </div>
+      {% endif %}
+
+      <div class="col-md-4">
+        <label class="form-label">{{ 'Origem' if mov.tipo == 'ENTRADA' else 'Destino / Ala / Paciente' }}</label>
+        <input name="destino_ou_origem" class="form-control" value="{{ mov.destino_ou_origem or '' }}">
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label">Observação</label>
+        <input name="observacao" class="form-control" value="{{ mov.observacao or '' }}">
+      </div>
+
+      <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+        <a href="{{ url_for('movimentacoes') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
