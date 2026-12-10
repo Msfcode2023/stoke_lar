@@ -1,74 +1,328 @@
 {% extends "base.html" %}
-{% block title %}Painel - Controle de Estoque{% endblock %}
+{% block title %}Painel Geral - Bem Viver{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h3>Painel Geral</h3>
-  <a href="{{ url_for('exportar_pdf') }}" class="btn btn-danger btn-sm">Baixar Relatório (PDF)</a>
+<style>
+  .hero-card {
+    background: linear-gradient(120deg, #ffffff 0%, #f3f8ff 100%);
+    border: 1px solid #e6eefb !important;
+    border-radius: 24px !important;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .kpi-soft {
+    border: 1px solid transparent !important;
+    border-radius: 22px !important;
+    box-shadow: var(--shadow-soft);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .kpi-soft:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-hover);
+  }
+
+  .kpi-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.85;
+    margin-bottom: 0.35rem;
+  }
+
+  .kpi-num {
+    font-size: 2.15rem;
+    font-weight: 800;
+    line-height: 1.05;
+    margin: 0;
+  }
+
+  .kpi-blue {
+    background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+    border-color: #bfdbfe !important;
+    color: #1e3a8a;
+  }
+
+  .kpi-teal {
+    background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%);
+    border-color: #a5f3fc !important;
+    color: #155e75;
+  }
+
+  .kpi-amber {
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    border-color: #fde68a !important;
+    color: #92400e;
+  }
+
+  .kpi-rose {
+    background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+    border-color: #fecdd3 !important;
+    color: #9f1239;
+  }
+
+  .panel-soft {
+    background: #ffffff;
+    border: 1px solid #eaf0f7 !important;
+    border-radius: 22px !important;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .chart-box {
+    position: relative;
+    height: 285px;
+    width: 100%;
+  }
+
+  .table-clean-wrap {
+    background: #ffffff;
+    border: 1px solid #eaf0f7 !important;
+    border-radius: 22px !important;
+    box-shadow: var(--shadow-soft);
+    overflow: hidden;
+  }
+
+  .table-clean {
+    --bs-table-bg: transparent;
+    --bs-table-striped-bg: #f8fbff;
+    --bs-table-hover-bg: #eef5ff;
+    margin-bottom: 0;
+  }
+
+  .table-clean thead th {
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid #e2e8f0 !important;
+    border-top: 0 !important;
+    padding: 0.9rem 1rem;
+    white-space: nowrap;
+  }
+
+  .table-clean tbody td {
+    border-color: #f1f5f9 !important;
+    padding: 0.82rem 1rem;
+    font-size: 0.9rem;
+    color: #1e293b;
+  }
+
+  .pill-ok {
+    background: #dcfce7;
+    color: #166534;
+    border-radius: 999px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  .pill-buy {
+    background: #fee2e2;
+    color: #991b1b;
+    border-radius: 999px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  .pill-in {
+    background: #dcfce7;
+    color: #166534;
+    border-radius: 999px;
+    padding: 0.28rem 0.7rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .pill-out {
+    background: #e2e8f0;
+    color: #334155;
+    border-radius: 999px;
+    padding: 0.28rem 0.7rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+</style>
+
+<div class="card hero-card mb-4">
+  <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div class="d-flex align-items-center gap-3">
+      <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo Bem Viver" class="brand-logo-hero">
+      <div>
+        <h3 class="mb-1 fw-bold text-dark">Painel de Controle e Previsão de Consumo</h3>
+        <div class="text-muted small">Lar dos Idosos Bem Viver • Barra do Garças / MT • Base: últimos 30 dias</div>
+      </div>
+    </div>
+    <a href="{{ url_for('exportar_pdf') }}" class="btn btn-danger px-4 py-2 shadow-sm">
+      Baixar Relatório (PDF)
+    </a>
+  </div>
 </div>
 
-<div class="row g-3 mb-4">
-  <div class="col-md-3">
-    <div class="card text-bg-primary"><div class="card-body">
-      <h6>Alimentos Cadastrados</h6><h3>{{ total_alimentos }}</h3>
-    </div></div>
+<div class="row g-3 g-md-4 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card kpi-soft kpi-blue h-100">
+      <div class="card-body p-4">
+        <div class="kpi-title">Alimentos Cadastrados</div>
+        <div class="kpi-num">{{ total_alimentos }}</div>
+      </div>
+    </div>
   </div>
-  <div class="col-md-3">
-    <div class="card text-bg-info"><div class="card-body">
-      <h6>Fraldas Geriátricas</h6><h3>{{ total_fraldas }}</h3>
-    </div></div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card kpi-soft kpi-teal h-100">
+      <div class="card-body p-4">
+        <div class="kpi-title">Fraldas Geriátricas</div>
+        <div class="kpi-num">{{ total_fraldas }}</div>
+      </div>
+    </div>
   </div>
-  <div class="col-md-3">
-    <div class="card text-bg-warning"><div class="card-body">
-      <h6>Estoque Baixo</h6><h3>{{ alertas.estoque_baixo|length }}</h3>
-    </div></div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card kpi-soft kpi-amber h-100">
+      <div class="card-body p-4">
+        <div class="kpi-title">Estoque Baixo</div>
+        <div class="kpi-num">{{ alertas.estoque_baixo|length }}</div>
+      </div>
+    </div>
   </div>
-  <div class="col-md-3">
-    <div class="card text-bg-danger"><div class="card-body">
-      <h6>Vencidos / Vencendo</h6><h3>{{ alertas.vencidos|length + alertas.proximos_vencimento|length }}</h3>
-    </div></div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card kpi-soft kpi-rose h-100">
+      <div class="card-body p-4">
+        <div class="kpi-title">Vencidos / Vencendo</div>
+        <div class="kpi-num">{{ alertas.vencidos|length + alertas.proximos_vencimento|length }}</div>
+      </div>
+    </div>
   </div>
 </div>
 
-<h5>Saldo e Previsão de Consumo (30 dias)</h5>
-<div class="table-responsive bg-white rounded shadow-sm mb-4">
-  <table class="table table-striped table-hover mb-0">
+<div class="row g-3 g-md-4 mb-4">
+  <div class="col-lg-7">
+    <div class="card panel-soft h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold mb-0 text-dark">Níveis de Estoque por Produto (Top Itens)</h6>
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-2">Até 3 decimais</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="graficoSaldoItens"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card panel-soft h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold mb-0 text-dark">Status e Distribuição por Categoria</h6>
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-2">Resumo</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="graficoCategorias"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 g-md-4 mb-4">
+  <div class="col-12">
+    <div class="card panel-soft">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold mb-0 text-dark">Consumo Médio Diário (Últimos 30 Dias)</h6>
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-2">Unid. / dia</span>
+        </div>
+        <div class="chart-box" style="height: 245px;">
+          <canvas id="graficoConsumoDiario"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2 px-1">
+  <h5 class="fw-bold text-dark mb-0">Saldo, Consumo Diário e Tempo Estimado até Esgotar</h5>
+</div>
+<div class="table-responsive table-clean-wrap mb-4">
+  <table class="table table-striped table-hover align-middle table-clean" id="tabelaSaldosDashboard">
     <thead>
       <tr>
-        <th>SKU</th><th>Item</th><th>Tam.</th><th>Saldo</th><th>Pct</th>
-        <th>Cons./Dia</th><th>Duração Estimada</th><th>Próx. Validade</th>
+        <th>SKU</th>
+        <th>Item</th>
+        <th>Tam.</th>
+        <th>Pacotes</th>
+        <th>Qtd. Total</th>
+        <th>Cons./Dia</th>
+        <th>Duração / Esgotamento</th>
+        <th>Próx. Val.</th>
+        <th>Status</th>
       </tr>
     </thead>
     <tbody>
       {% for s in saldos %}
       {% set est = estimativas.get(s.id, {'consumo_diario': 0, 'duracao_texto': 'Sem consumo (30d)'}) %}
-      <tr>
-        <td>{{ s.codigo_sku }}</td>
-        <td>{{ s.nome }}</td>
+      {% set is_baixo = (s.saldo_unidades or 0) <= (s.estoque_minimo or 0) %}
+      <tr data-nome="{{ s.nome }}"
+          data-saldo="{{ (s.saldo_unidades or 0) | round(3) }}"
+          data-consumo="{{ (est.consumo_diario or 0) | round(3) }}"
+          data-unidade="{{ s.unidade_consumo or '' }}">
+        <td class="text-muted small fw-semibold">{{ s.codigo_sku }}</td>
+        <td class="fw-semibold text-dark">{{ s.nome }}</td>
         <td>{{ s.tamanho or '-' }}</td>
-        <td><strong>{{ s.saldo_unidades }}</strong> {{ s.unidade_consumo }}</td>
-        <td>{{ s.saldo_pacotes }}</td>
-        <td>{{ est.consumo_diario }} {{ s.unidade_consumo }}/d</td>
+        <td>{{ s.saldo_pacotes | fmt_num }} pct</td>
+        <td><strong>{{ s.saldo_unidades | fmt_num }}</strong> {{ s.unidade_consumo }}</td>
+        <td>{{ est.consumo_diario | fmt_num }} {{ s.unidade_consumo }}/d</td>
         <td>{{ est.duracao_texto }}</td>
         <td>{{ s.proxima_validade or '-' }}</td>
+        <td>
+          {% if is_baixo %}
+            <span class="pill-buy d-inline-block">COMPRAR LOGO</span>
+          {% else %}
+            <span class="pill-ok d-inline-block">OK</span>
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
 
-<h5>Últimas Movimentações</h5>
-<div class="table-responsive bg-white rounded shadow-sm">
-  <table class="table table-sm mb-0">
-    <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th>Tam.</th><th>Lote</th><th>Qtd</th><th>Destino/Origem</th><th>Usuário</th></tr></thead>
+<div class="d-flex justify-content-between align-items-center mb-2 px-1">
+  <h5 class="fw-bold text-dark mb-0">Últimas Movimentações (FEFO)</h5>
+</div>
+<div class="table-responsive table-clean-wrap">
+  <table class="table table-striped table-hover align-middle table-clean">
+    <thead>
+      <tr>
+        <th>Data/Hora</th>
+        <th>Tipo</th>
+        <th>Item</th>
+        <th>Tam.</th>
+        <th>Lote</th>
+        <th>Qtd.</th>
+        <th>Destino / Origem</th>
+        <th>Usuário</th>
+      </tr>
+    </thead>
     <tbody>
       {% for m in ultimas_movs %}
       <tr>
-        <td>{{ m.data_movimentacao }}</td>
-        <td><span class="badge bg-{{ 'success' if m.tipo == 'ENTRADA' else 'secondary' }}">{{ m.tipo }}</span></td>
-        <td>{{ m.item_nome }}</td>
+        <td class="text-muted small">{{ m.data_movimentacao }}</td>
+        <td>
+          {% if m.tipo == 'ENTRADA' %}
+            <span class="pill-in d-inline-block">{{ m.tipo }}</span>
+          {% else %}
+            <span class="pill-out d-inline-block">{{ m.tipo }}</span>
+          {% endif %}
+        </td>
+        <td class="fw-semibold text-dark">{{ m.item_nome }}</td>
         <td>{{ m.tamanho or '-' }}</td>
         <td>{{ m.codigo_lote }}</td>
-        <td>{{ m.quantidade_unidades }} {{ m.unidade_consumo }}</td>
+        <td><strong>{{ m.quantidade_unidades | fmt_num }}</strong> {{ m.unidade_consumo }}</td>
         <td>{{ m.destino_ou_origem or '-' }}</td>
         <td>{{ m.usuario_nome or '-' }}</td>
       </tr>
@@ -76,4 +330,148 @@
     </tbody>
   </table>
 </div>
+
+<div id="resumoKpisDashboard"
+     class="d-none"
+     data-alimentos="{{ total_alimentos | int }}"
+     data-fraldas="{{ total_fraldas | int }}"
+     data-estoque-baixo="{{ (alertas.estoque_baixo|length) | int }}"
+     data-vencimentos="{{ ((alertas.vencidos|length) + (alertas.proximos_vencimento|length)) | int }}"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    const linhas = Array.from(document.querySelectorAll('#tabelaSaldosDashboard tbody tr'));
+    const dadosItens = linhas.map((tr) => ({
+      nome: tr.dataset.nome || '',
+      saldo: Number(tr.dataset.saldo || 0),
+      consumo: Number(tr.dataset.consumo || 0),
+      unidade: tr.dataset.unidade || ''
+    }));
+
+    const topSaldo = [...dadosItens]
+      .sort((a, b) => b.saldo - a.saldo)
+      .slice(0, 8);
+
+    const ctxSaldo = document.getElementById('graficoSaldoItens');
+    if (ctxSaldo && window.Chart) {
+      new Chart(ctxSaldo, {
+        type: 'bar',
+        data: {
+          labels: topSaldo.map((i) => (i.nome.length > 22 ? i.nome.slice(0, 22) + '...' : i.nome)),
+          datasets: [{
+            label: 'Saldo atual',
+            data: topSaldo.map((i) => i.saldo),
+            backgroundColor: 'rgba(59, 130, 246, 0.82)',
+            borderColor: '#2563eb',
+            borderWidth: 1,
+            borderRadius: 12,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              padding: 10,
+              cornerRadius: 10,
+              callbacks: {
+                label: (ctx) => {
+                  const item = topSaldo[ctx.dataIndex];
+                  return ' ' + item.saldo + ' ' + item.unidade;
+                }
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(148, 163, 184, 0.14)' }, border: { display: false } },
+            x: { grid: { display: false }, border: { display: false } }
+          }
+        }
+      });
+    }
+
+    const kpiEl = document.getElementById('resumoKpisDashboard');
+    const ctxCat = document.getElementById('graficoCategorias');
+    if (ctxCat && kpiEl && window.Chart) {
+      const valsCat = [
+        Number(kpiEl.dataset.alimentos || 0),
+        Number(kpiEl.dataset.fraldas || 0),
+        Number(kpiEl.dataset.estoqueBaixo || 0),
+        Number(kpiEl.dataset.vencimentos || 0)
+      ];
+      new Chart(ctxCat, {
+        type: 'doughnut',
+        data: {
+          labels: ['Alimentos', 'Fraldas Geriatricas', 'Estoque Baixo', 'Vencidos / Vencendo'],
+          datasets: [{
+            data: valsCat,
+            backgroundColor: ['#3b82f6', '#06b6d4', '#f59e0b', '#f43f5e'],
+            borderWidth: 3,
+            borderColor: '#ffffff',
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', padding: 14 } }
+          }
+        }
+      });
+    }
+
+    const topConsumo = [...dadosItens]
+      .filter((i) => i.consumo > 0)
+      .sort((a, b) => b.consumo - a.consumo)
+      .slice(0, 10);
+
+    const ctxCons = document.getElementById('graficoConsumoDiario');
+    if (ctxCons && window.Chart) {
+      new Chart(ctxCons, {
+        type: 'bar',
+        data: {
+          labels: topConsumo.map((i) => (i.nome.length > 24 ? i.nome.slice(0, 24) + '...' : i.nome)),
+          datasets: [{
+            label: 'Consumo medio / dia',
+            data: topConsumo.map((i) => i.consumo),
+            backgroundColor: 'rgba(6, 182, 212, 0.82)',
+            borderColor: '#0891b2',
+            borderWidth: 1,
+            borderRadius: 12,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              padding: 10,
+              cornerRadius: 10,
+              callbacks: {
+                label: (ctx) => {
+                  const item = topConsumo[ctx.dataIndex];
+                  return ' ' + item.consumo + ' ' + item.unidade + '/dia';
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, grid: { color: 'rgba(148, 163, 184, 0.14)' }, border: { display: false } },
+            y: { grid: { display: false }, border: { display: false } }
+          }
+        }
+      });
+    }
+  })();
+</script>
 {% endblock %}

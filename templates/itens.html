@@ -61,7 +61,7 @@
             </div>
             <div class="col-md-2">
               <label class="form-label">Tam.</label>
-              <input type="text" name="tamanho" class="form-control" placeholder="ex.: 0.25, 5, M">
+              <input type="text" name="tamanho" class="form-control" placeholder="ex.: 0.250, 5, M">
             </div>
             <div class="col-md-2">
               <label class="form-label">Unid. Consumo</label>
@@ -69,14 +69,14 @@
             </div>
 
             <div class="col-md-3">
-              <label class="form-label">Unid. / Pacote</label>
+              <label class="form-label">Unid. / Pacote (até 3 dec.)</label>
               <input type="number" name="unidades_por_pacote" class="form-control"
-                     step="any" min="0.001" value="1" required>
+                     step="0.001" min="0.001" value="1.000" required>
             </div>
             <div class="col-md-3">
-              <label class="form-label">Estoque Mínimo</label>
+              <label class="form-label">Estoque Mínimo (até 3 dec.)</label>
               <input type="number" name="estoque_minimo" class="form-control"
-                     step="any" min="0" value="10" required>
+                     step="0.001" min="0" value="10.000" required>
             </div>
 
             <div class="col-12 d-flex gap-2 mt-3">
@@ -109,9 +109,9 @@
                 <td>{{ s.nome }}</td>
                 <td>{{ s.categoria }}</td>
                 <td>{{ s.tamanho or '-' }}</td>
-                <td>{{ s.unidades_por_pacote }} {{ s.unidade_consumo }}</td>
-                <td>{{ s.saldo_unidades }} {{ s.unidade_consumo }}</td>
-                <td>{{ s.saldo_pacotes }} pct</td>
+                <td>{{ s.unidades_por_pacote | fmt_num }} {{ s.unidade_consumo }}</td>
+                <td>{{ s.saldo_unidades | fmt_num }} {{ s.unidade_consumo }}</td>
+                <td>{{ s.saldo_pacotes | fmt_num }} pct</td>
                 <td class="d-flex gap-1">
                   <a href="{{ url_for('editar_item', item_id=s.id) }}" class="btn btn-sm btn-outline-primary">Editar</a>
                   <form method="POST" action="{{ url_for('excluir_item', item_id=s.id) }}" onsubmit="return confirm('Deseja excluir ou inativar este item?');">

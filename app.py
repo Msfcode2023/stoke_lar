@@ -2,6 +2,7 @@ import io
 import os
 import sqlite3
 from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from functools import wraps
 from pathlib import Path
 
@@ -60,25 +61,62 @@ def conectar() -> sqlite3.Connection:
     return conn
 
 
-def _parse_float_positivo(valor_str: str | None, padrao: float = 1.0) -> float:
-    if valor_str is None or not str(valor_str).strip():
-        return padrao
+def _parse_decimal_3(valor_str: str | float | int | None, padrao: float = 0.0) -> float:
+    """Converte número com ponto ou vírgula mantendo até 3 casas decimais (precisão 0.001)."""
+    if valor_str is None or str(valor_str).strip() == "":
+        return round(float(padrao), 3)
     limpo = str(valor_str).strip().replace(",", ".")
-    val = float(limpo)
+    try:
+        dec = Decimal(limpo).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+        return float(dec)
+    except InvalidOperation:
+        raise ValueError(f"Valor numérico inválido: '{valor_str}'. Use até 3 casas decimais.")
+
+
+def _parse_float_positivo(valor_str: str | float | int | None, padrao: float = 1.0) -> float:
+    val = _parse_decimal_3(valor_str, padrao=padrao)
     if val <= 0:
         raise ValueError("Valor deve ser maior que zero.")
     return val
 
 
-def _fmt_num(val: float | int) -> str:
-    num = float(val)
-    if num.is_integer():
-        return str(int(round(num)))
-    return f"{round(num, 3):g}"
+def _parse_float_nao_negativo(valor_str: str | float | int | None, padrao: float = 0.0) -> float:
+    val = _parse_decimal_3(valor_str, padrao=padrao)
+    if val < 0:
+        raise ValueError("Valor não pode ser negativo.")
+    return val
+
+
+def _fmt_num(val: float | int | None) -> str:
+    """Formata até 3 casas decimais sem notação científica nem ruído de float."""
+    if val is None:
+        return "0"
+    dec = Decimal(str(val)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    texto = format(dec, "f")
+    if "." in texto:
+        texto = texto.rstrip("0").rstrip(".")
+    return texto or "0"
+
+
+def _fmt_3(val: float | int | None) -> str:
+    """Formata sempre com 3 casas decimais (ex.: 1.250 kg)."""
+    if val is None:
+        return "0.000"
+    dec = Decimal(str(val)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    return format(dec, "f")
+
+
+@app.template_filter("fmt_num")
+def filtro_fmt_num(val):
+    return _fmt_num(val)
+
+
+@app.template_filter("fmt_3")
+def filtro_fmt_3(val):
+    return _fmt_3(val)
 
 
 def _migrar_unidades_por_pacote_real(conn: sqlite3.Connection) -> None:
-    """Garante que unidades_por_pacote seja REAL (aceita 0.3, 0.25, 0.5, 5, etc.) e recria a view."""
     col_info = conn.execute("PRAGMA table_info(itens)").fetchall()
     tipo_upm = ""
     for col in col_info:
@@ -126,10 +164,10 @@ def _migrar_unidades_por_pacote_real(conn: sqlite3.Connection) -> None:
             i.categoria,
             i.tamanho,
             i.unidade_consumo,
-            i.unidades_por_pacote,
-            i.estoque_minimo,
+            ROUND(i.unidades_por_pacote, 3) AS unidades_por_pacote,
+            ROUND(i.estoque_minimo, 3) AS estoque_minimo,
             ROUND(COALESCE(SUM(l.quantidade_unidades), 0), 3) AS saldo_unidades,
-            ROUND(COALESCE(SUM(l.quantidade_unidades), 0) / i.unidades_por_pacote, 2) AS saldo_pacotes,
+            ROUND(COALESCE(SUM(l.quantidade_unidades), 0) / i.unidades_por_pacote, 3) AS saldo_pacotes,
             MIN(CASE WHEN l.quantidade_unidades > 0 THEN l.data_validade END) AS proxima_validade
         FROM itens i
         LEFT JOIN lotes l ON l.item_id = i.id
@@ -140,7 +178,6 @@ def _migrar_unidades_por_pacote_real(conn: sqlite3.Connection) -> None:
 
 
 def _aplicar_correcao_pacotes_kg(conn: sqlite3.Connection) -> None:
-    """Converte itens com peso por pacote conhecido (ex.: bolacha 0.3 kg, arroz 5 kg) e ajusta entradas."""
     ja_aplicado = conn.execute(
         "SELECT 1 FROM migracoes_aplicadas WHERE chave = 'correcao_pacotes_kg_v1'"
     ).fetchone()
@@ -176,7 +213,7 @@ def _aplicar_correcao_pacotes_kg(conn: sqlite3.Connection) -> None:
             try:
                 tam_num = float(str(item["tamanho"]).replace(",", "."))
                 if tam_num > 0 and tam_num != 1.0 and item["unidade_consumo"].lower() == "kg":
-                    fator_novo = tam_num
+                    fator_novo = round(tam_num, 3)
             except ValueError:
                 pass
 
@@ -208,7 +245,7 @@ def _aplicar_correcao_pacotes_kg(conn: sqlite3.Connection) -> None:
         ).fetchone()["total"]
         conn.execute(
             "UPDATE lotes SET quantidade_unidades = ? WHERE id = ?",
-            (round(max(0.0, entradas - saidas), 3), lid),
+            (round(max(0.0, float(entradas) - float(saidas)), 3), lid),
         )
 
     conn.execute(
@@ -339,6 +376,32 @@ def _texto_pdf(valor: object) -> str:
     return texto.encode("latin-1", errors="replace").decode("latin-1")
 
 
+def _fmt_data_br(data_iso: str | None) -> str:
+    if not data_iso:
+        return "-"
+    try:
+        return datetime.strptime(str(data_iso)[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
+    except ValueError:
+        return str(data_iso)
+
+
+def _fmt_pt(val: float | int | None) -> str:
+    return _fmt_num(val).replace(".", ",")
+
+
+def _caminho_logo() -> Path | None:
+    candidatos = [
+        BASE_DIR / "static" / "logo.png",
+        BASE_DIR / "static" / "logo.jpg",
+        BASE_DIR / "logo.png",
+        BASE_DIR / "logo.jpg",
+    ]
+    for p in candidatos:
+        if p.exists() and p.is_file() and p.stat().st_size > 0:
+            return p
+    return None
+
+
 def _recalcular_saldo_lote(conn: sqlite3.Connection, lote_id: int) -> float:
     entradas = conn.execute(
         "SELECT COALESCE(SUM(quantidade_unidades), 0) AS total FROM movimentacoes WHERE lote_id = ? AND tipo = 'ENTRADA'",
@@ -351,7 +414,7 @@ def _recalcular_saldo_lote(conn: sqlite3.Connection, lote_id: int) -> float:
     novo_saldo = round(float(entradas) - float(saidas), 3)
     if novo_saldo < -1e-6:
         raise ValueError(
-            f"Operação deixaria o lote com saldo negativo ({novo_saldo}). Ajuste ou remova saídas primeiro."
+            f"Operação deixaria o lote com saldo negativo ({_fmt_num(novo_saldo)}). Ajuste ou remova saídas primeiro."
         )
     novo_saldo = max(0.0, novo_saldo)
     conn.execute(
@@ -376,7 +439,8 @@ def obter_alertas(dias_aviso: int = 20) -> dict[str, list[dict]]:
         lotes = conn.execute(
             """
             SELECT l.id AS lote_id, i.codigo_sku, i.nome, i.categoria, i.tamanho,
-                   l.codigo_lote, l.quantidade_unidades, i.unidade_consumo, l.data_validade
+                   l.codigo_lote, ROUND(l.quantidade_unidades, 3) AS quantidade_unidades,
+                   i.unidade_consumo, l.data_validade
             FROM lotes l
             JOIN itens i ON i.id = l.item_id
             WHERE l.quantidade_unidades > 0 AND l.data_validade IS NOT NULL AND i.ativo = 1
@@ -401,7 +465,6 @@ def obter_alertas(dias_aviso: int = 20) -> dict[str, list[dict]]:
 
 
 def estimar_duracao_estoque(janela_dias: int = 30) -> dict[int, dict]:
-    """Calcula consumo médio diário, dias restantes e data estimada de esgotamento."""
     corte_iso = (datetime.now() - timedelta(days=janela_dias)).strftime("%Y-%m-%d %H:%M:%S")
     hoje = date.today()
     estimativas: dict[int, dict] = {}
@@ -437,7 +500,7 @@ def estimar_duracao_estoque(janela_dias: int = 30) -> dict[int, dict]:
                 duracao_texto = f"~{dias_restantes}d ({data_esgotamento})"
 
             estimativas[item_id] = {
-                "consumo_diario": round(consumo_diario, 2),
+                "consumo_diario": round(consumo_diario, 3),
                 "dias_restantes": dias_restantes,
                 "duracao_texto": duracao_texto,
             }
@@ -527,14 +590,12 @@ def itens():
             nome = request.form["nome"].strip()
             categoria = request.form["categoria"].strip().upper()
             tamanho = request.form.get("tamanho", "").strip().upper() or None
-            unidade = request.form.get("unidade_consumo", "un").strip() or "un"
+            unidade = request.form.get("unidade_consumo", "kg").strip() or "kg"
             upm = _parse_float_positivo(request.form.get("unidades_por_pacote"), 1.0)
-            minimo = 0.0 if str(request.form.get("estoque_minimo", "10")).strip() == "0" else _parse_float_positivo(request.form.get("estoque_minimo"), 10.0)
+            minimo = _parse_float_nao_negativo(request.form.get("estoque_minimo"), 10.0)
 
             if categoria == "FRALDA_GERIATRICA" and not tamanho:
                 raise ValueError("Informe o tamanho (P, M, G, EG, XG) para fraldas geriátricas.")
-            if minimo < 0:
-                raise ValueError("Estoque mínimo inválido.")
 
             with conectar() as conn:
                 conn.execute(
@@ -569,14 +630,12 @@ def editar_item(item_id: int):
                 nome = request.form["nome"].strip()
                 categoria = request.form["categoria"].strip().upper()
                 tamanho = request.form.get("tamanho", "").strip().upper() or None
-                unidade = request.form.get("unidade_consumo", "un").strip() or "un"
+                unidade = request.form.get("unidade_consumo", "kg").strip() or "kg"
                 upm = _parse_float_positivo(request.form.get("unidades_por_pacote"), 1.0)
-                minimo = 0.0 if str(request.form.get("estoque_minimo", "10")).strip() == "0" else _parse_float_positivo(request.form.get("estoque_minimo"), 10.0)
+                minimo = _parse_float_nao_negativo(request.form.get("estoque_minimo"), 10.0)
 
                 if categoria == "FRALDA_GERIATRICA" and not tamanho:
                     raise ValueError("Informe o tamanho para fraldas geriátricas.")
-                if minimo < 0:
-                    raise ValueError("Valor inválido para estoque mínimo.")
 
                 conn.execute(
                     """
@@ -819,12 +878,10 @@ def editar_movimentacao(mov_id: int):
                         """,
                         (lote_alvo_id, total_un, destino_origem, obs, mov_id),
                     )
-
-                    _recalcular_saldo_lote(conn, lote_antigo_id)
+                    _recalcular_saldo_lote(conn, lote_alvo_id)
                     if lote_alvo_id != lote_antigo_id:
-                        _recalcular_saldo_lote(conn, lote_alvo_id)
-
-                else:  # SAIDA
+                        _recalcular_saldo_lote(conn, lote_antigo_id)
+                else:
                     conn.execute(
                         """
                         UPDATE movimentacoes
@@ -835,11 +892,10 @@ def editar_movimentacao(mov_id: int):
                     )
                     _recalcular_saldo_lote(conn, mov["lote_id"])
 
-                flash("Movimentação atualizada e saldo recalculado!", "success")
+                flash("Movimentação atualizada com sucesso!", "success")
                 return redirect(url_for("movimentacoes"))
-
             except Exception as e:
-                flash(f"Erro ao editar movimentação: {e}", "danger")
+                flash(f"Erro ao atualizar movimentação: {e}", "danger")
 
     return render_template("editar_movimentacao.html", mov=mov)
 
@@ -848,18 +904,17 @@ def editar_movimentacao(mov_id: int):
 @login_required
 def excluir_movimentacao(mov_id: int):
     with conectar() as conn:
-        mov = conn.execute("SELECT * FROM movimentacoes WHERE id = ?", (mov_id,)).fetchone()
+        mov = conn.execute("SELECT id, lote_id FROM movimentacoes WHERE id = ?", (mov_id,)).fetchone()
         if not mov:
             flash("Movimentação não encontrada.", "danger")
             return redirect(url_for("movimentacoes"))
 
         try:
-            lote_id = mov["lote_id"]
             conn.execute("DELETE FROM movimentacoes WHERE id = ?", (mov_id,))
-            _recalcular_saldo_lote(conn, lote_id)
-            flash("Movimentação excluída e saldo do lote atualizado!", "success")
+            _recalcular_saldo_lote(conn, mov["lote_id"])
+            flash("Movimentação excluída e saldo recalculado!", "success")
         except Exception as e:
-            flash(f"Não foi possível excluir: {e}", "danger")
+            flash(f"Erro ao excluir movimentação: {e}", "danger")
 
     return redirect(url_for("movimentacoes"))
 
@@ -867,9 +922,8 @@ def excluir_movimentacao(mov_id: int):
 @app.route("/alertas")
 @login_required
 def alertas():
-    dias = int(request.args.get("dias", 20))
-    dados = obter_alertas(dias)
-    return render_template("alertas.html", alertas=dados, dias=dias)
+    dados_alertas = obter_alertas(20)
+    return render_template("alertas.html", alertas=dados_alertas)
 
 
 @app.route("/usuarios", methods=["GET", "POST"])
@@ -877,35 +931,44 @@ def alertas():
 @admin_required
 def usuarios():
     if request.method == "POST":
-        username = request.form["username"].strip().lower()
-        nome = request.form["nome"].strip()
-        senha = request.form["senha"]
+        username = request.form.get("username", "").strip().lower()
+        nome = request.form.get("nome", "").strip()
+        senha = request.form.get("senha", "")
         perfil = request.form.get("perfil", "OPERADOR").strip().upper()
+
+        if perfil not in ("ADMIN", "OPERADOR"):
+            perfil = "OPERADOR"
+
+        if not username or not nome or not senha:
+            flash("Preencha usuário, nome e senha.", "danger")
+            return redirect(url_for("usuarios"))
+
         try:
-            if len(senha) < 6:
-                raise ValueError("A senha deve ter pelo menos 6 caracteres.")
             with conectar() as conn:
                 conn.execute(
-                    "INSERT INTO usuarios (username, nome, senha_hash, perfil) VALUES (?, ?, ?, ?)",
+                    """
+                    INSERT INTO usuarios (username, nome, senha_hash, perfil)
+                    VALUES (?, ?, ?, ?)
+                    """,
                     (username, nome, generate_password_hash(senha), perfil),
                 )
-            flash(f"Usuário '{username}' criado!", "success")
+            flash(f"Usuário '{username}' criado com sucesso!", "success")
         except Exception as e:
             flash(f"Erro ao criar usuário: {e}", "danger")
         return redirect(url_for("usuarios"))
 
     with conectar() as conn:
-        lista_usuarios = conn.execute("SELECT id, username, nome, perfil, ativo, criado_em FROM usuarios ORDER BY id").fetchall()
-    return render_template("usuarios.html", lista_usuarios=lista_usuarios)
+        lista_usuarios = conn.execute(
+            "SELECT id, username, nome, perfil, ativo, criado_em FROM usuarios ORDER BY id ASC"
+        ).fetchall()
+    return render_template("usuarios.html", usuarios=lista_usuarios)
 
 
-@app.route("/exportar.pdf")
+@app.route("/relatorio/pdf")
 @login_required
 def exportar_pdf():
-    dias_aviso = int(request.args.get("dias", 20))
-    janela_consumo = int(request.args.get("janela", 30))
-    alertas = obter_alertas(dias_aviso)
-    estimativas = estimar_duracao_estoque(janela_consumo)
+    alertas_pdf = obter_alertas(20)
+    estimativas_pdf = estimar_duracao_estoque(30)
 
     with conectar() as conn:
         saldos = conn.execute("SELECT * FROM vw_saldo_itens ORDER BY categoria, nome").fetchall()
@@ -920,151 +983,151 @@ def exportar_pdf():
             """
         ).fetchall()
 
-    def _cortar(texto: object, max_chars: int) -> str:
-        t = "" if texto is None else str(texto).strip()
-        if len(t) <= max_chars:
-            return t
-        return t[: max_chars - 1] + "."
-
     pdf = FPDF(orientation="L", unit="mm", format="A4")
     pdf.set_auto_page_break(auto=True, margin=10)
     pdf.add_page()
 
-    pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 8, _texto_pdf("Relatorio de Estoque e Previsao de Consumo"), ln=True)
+    logo_path = _caminho_logo()
+    y_topo = pdf.get_y()
+    if logo_path:
+        try:
+            pdf.image(str(logo_path), x=10, y=y_topo, w=18, h=18)
+        except Exception:
+            logo_path = None
 
-    pdf.set_font("Helvetica", "", 8.5)
-    gerado_em = datetime.now().strftime("%d/%m/%Y %H:%M")
+    x_texto = 31 if logo_path else 10
+    pdf.set_xy(x_texto, y_topo)
+    pdf.set_font("Arial", "B", 13)
+    pdf.set_text_color(15, 23, 42)
+    pdf.cell(0, 6, _texto_pdf("Relatorio de Estoque e Previsao de Consumo - Bem Viver"), ln=True)
+
+    pdf.set_x(x_texto)
+    pdf.set_font("Arial", "", 8.5)
+    pdf.set_text_color(100, 116, 139)
+    usuario_nome = getattr(current_user, "nome", "Usuario")
     pdf.cell(
         0,
-        5.5,
+        5,
         _texto_pdf(
-            f"Gerado em: {gerado_em} | Usuario: {current_user.nome} | Base de consumo: ultimos {janela_consumo} dias"
+            f"Lar dos Idosos Bem Viver (Barra do Garças/MT) | Gerado em: {datetime.now().strftime('%d/%m/%Y %H:%M')} | Usuario: {usuario_nome} | Base: ultimos 30 dias"
         ),
         ln=True,
     )
-    pdf.ln(2)
 
-    pdf.set_font("Helvetica", "B", 10.5)
-    pdf.cell(0, 6.5, _texto_pdf("1. Resumo de Alertas"), ln=True)
-    pdf.set_font("Helvetica", "", 8.5)
+    pdf.set_x(x_texto)
+    pdf.set_font("Arial", "B", 8.5)
+    pdf.set_text_color(30, 58, 138)
     pdf.cell(
         0,
-        5.5,
+        6,
         _texto_pdf(
-            f"Estoque baixo: {len(alertas['estoque_baixo'])} item(ns) | "
-            f"Lotes vencidos: {len(alertas['vencidos'])} | "
-            f"Vencendo em ate {dias_aviso} dias: {len(alertas['proximos_vencimento'])}"
+            f"1. Resumo de Alertas: Estoque baixo: {len(alertas_pdf['estoque_baixo'])} item(ns) | Lotes vencidos: {len(alertas_pdf['vencidos'])} | Vencendo em ate 20 dias: {len(alertas_pdf['proximos_vencimento'])}"
         ),
         ln=True,
     )
-    pdf.ln(2.5)
+    pdf.set_y(max(pdf.get_y(), y_topo + 20))
 
-    pdf.set_font("Helvetica", "B", 10.5)
-    pdf.cell(0, 6.5, _texto_pdf("2. Saldo, Consumo Diario e Tempo Estimado Ate Esgotar"), ln=True)
+    pdf.set_font("Arial", "B", 9.5)
+    pdf.set_text_color(15, 23, 42)
+    pdf.cell(0, 6, _texto_pdf("2. Saldo, Consumo Diario e Tempo Estimado Ate Esgotar"), ln=True)
 
-    # Soma das larguras = 277 mm (cabe perfeitamente na A4 paisagem com margens de 10 mm)
-    colunas = [
-        ("SKU", 34, 17),
-        ("Item", 66, 37),
-        ("Tam.", 13, 6),
-        ("Pacotes", 22, 11),
-        ("Qtd. Total", 30, 15),
-        ("Cons./Dia", 22, 11),
-        ("Duracao / Esgotamento", 46, 26),
-        ("Prox. Val.", 24, 12),
-        ("Status", 38, 19),
+    # Larguras somando 277mm (A4 Paisagem com margens de 10mm)
+    cols = [
+        ("SKU", 36, "L"),
+        ("Item", 54, "L"),
+        ("Tam.", 15, "C"),
+        ("Pacotes", 22, "R"),
+        ("Qtd. Total", 26, "R"),
+        ("Cons./Dia", 24, "R"),
+        ("Duracao / Esgotamento", 52, "L"),
+        ("Prox. Val.", 25, "C"),
+        ("Status", 30, "C"),
     ]
 
-    pdf.set_fill_color(33, 37, 41)
-    pdf.set_text_color(255, 255, 255)
-    pdf.set_font("Helvetica", "B", 7.5)
-    for titulo, largura, _ in colunas:
-        pdf.cell(largura, 6.5, _texto_pdf(titulo), border=1, fill=True)
+    pdf.set_fill_color(239, 246, 255)
+    pdf.set_text_color(30, 58, 138)
+    pdf.set_font("Arial", "B", 8)
+    for titulo, larg, ali in cols:
+        pdf.cell(larg, 6.8, _texto_pdf(titulo), border=1, align=ali, fill=True)
     pdf.ln()
 
-    pdf.set_text_color(0, 0, 0)
-    pdf.set_font("Helvetica", "", 7.5)
-    for s in saldos:
-        est = estimativas.get(
-            s["id"],
-            {"consumo_diario": 0.0, "dias_restantes": None, "duracao_texto": "Sem consumo (30d)"},
-        )
-        dias_rest = est["dias_restantes"]
+    pdf.set_font("Arial", "", 7.5)
+    for idx, s in enumerate(saldos):
+        est = estimativas_pdf.get(s["id"], {"consumo_diario": 0.0, "duracao_texto": "Sem consumo (30d)"})
+        is_baixo = float(s["saldo_unidades"] or 0) <= float(s["estoque_minimo"] or 0)
+        status_txt = "COMPRAR LOGO" if is_baixo else "OK"
 
-        if float(s["saldo_unidades"]) <= float(s["estoque_minimo"]) or (dias_rest is not None and dias_rest <= 7):
-            status = "COMPRAR LOGO"
-        elif dias_rest is not None and dias_rest <= 15:
-            status = "ATENCAO"
-        else:
-            status = "OK"
+        fill_row = (idx % 2 == 1)
+        if fill_row:
+            pdf.set_fill_color(250, 252, 255)
 
-        pct_val = float(s["saldo_pacotes"])
-        pct_str = f"{_fmt_num(pct_val)} pct"
-        qtd_fmt = f"{_fmt_num(s['saldo_unidades'])} {s['unidade_consumo']}"
-        cons_fmt = (
-            f"{_fmt_num(est['consumo_diario'])} {s['unidade_consumo']}/d"
-            if est["consumo_diario"] > 0
-            else "-"
-        )
+        pdf.set_text_color(185, 28, 28) if is_baixo else pdf.set_text_color(30, 41, 59)
+
+        cons_val = float(est.get("consumo_diario") or 0)
+        cons_str = f"{_fmt_num(cons_val)} {s['unidade_consumo']}/d" if cons_val > 0 else "-"
 
         valores = [
-            s["codigo_sku"],
-            s["nome"],
-            s["tamanho"] or "-",
-            pct_str,
-            qtd_fmt,
-            cons_fmt,
-            est["duracao_texto"],
-            s["proxima_validade"] or "-",
-            status,
+            _texto_pdf(s["codigo_sku"])[:22],
+            _texto_pdf(s["nome"])[:34],
+            _texto_pdf(s["tamanho"] or "-")[:8],
+            _texto_pdf(f"{_fmt_num(s['saldo_pacotes'])} pct"),
+            _texto_pdf(f"{_fmt_num(s['saldo_unidades'])} {s['unidade_consumo']}"),
+            _texto_pdf(cons_str),
+            _texto_pdf(est.get("duracao_texto") or "Sem consumo (30d)")[:34],
+            _texto_pdf(_fmt_data_br(s["proxima_validade"])),
+            _texto_pdf(status_txt),
         ]
-        for val, (_, largura, max_c) in zip(valores, colunas):
-            texto_seguro = _cortar(val, max_c)
-            pdf.cell(largura, 6, _texto_pdf(texto_seguro), border=1, align="L")
+
+        for (_, larg, ali), val in zip(cols, valores):
+            pdf.cell(larg, 5.8, val, border=1, align=ali, fill=fill_row)
         pdf.ln()
 
-    pdf.ln(3.5)
+    pdf.ln(3)
+    pdf.set_font("Arial", "B", 9.5)
+    pdf.set_text_color(15, 23, 42)
+    pdf.cell(0, 6, _texto_pdf("3. Ultimas Movimentacoes (ate 20)"), ln=True)
 
-    pdf.set_font("Helvetica", "B", 10.5)
-    pdf.cell(0, 6.5, _texto_pdf("3. Ultimas Movimentacoes (ate 20)"), ln=True)
-
-    # Soma das larguras = 277 mm
     mov_cols = [
-        ("Data/Hora", 34, 19),
-        ("Tipo", 18, 9),
-        ("Item", 82, 46),
-        ("Tam.", 15, 7),
-        ("Lote", 32, 16),
-        ("Qtd.", 28, 14),
-        ("Destino / Origem", 68, 36),
+        ("Data/Hora", 38, "L"),
+        ("Tipo", 22, "C"),
+        ("Item", 68, "L"),
+        ("Tam.", 18, "C"),
+        ("Lote", 38, "L"),
+        ("Qtd.", 32, "R"),
+        ("Destino / Origem", 61, "L"),
     ]
-    pdf.set_fill_color(60, 64, 67)
-    pdf.set_text_color(255, 255, 255)
-    pdf.set_font("Helvetica", "B", 7.5)
-    for titulo, largura, _ in mov_cols:
-        pdf.cell(largura, 6.5, _texto_pdf(titulo), border=1, fill=True)
+    pdf.set_fill_color(239, 246, 255)
+    pdf.set_text_color(30, 58, 138)
+    pdf.set_font("Arial", "B", 8)
+    for titulo, larg, ali in mov_cols:
+        pdf.cell(larg, 6.5, _texto_pdf(titulo), border=1, align=ali, fill=True)
     pdf.ln()
 
-    pdf.set_text_color(0, 0, 0)
-    pdf.set_font("Helvetica", "", 7.5)
-    for m in ultimas_movs:
-        valores_mov = [
-            m["data_movimentacao"],
-            m["tipo"],
-            m["item_nome"],
-            m["tamanho"] or "-",
-            m["codigo_lote"],
-            f"{_fmt_num(m['quantidade_unidades'])} {m['unidade_consumo']}",
-            m["destino_ou_origem"] or "-",
+    pdf.set_font("Arial", "", 7.5)
+    pdf.set_text_color(30, 41, 59)
+    for idx, m in enumerate(ultimas_movs):
+        fill_row = (idx % 2 == 1)
+        if fill_row:
+            pdf.set_fill_color(250, 252, 255)
+
+        m_vals = [
+            _texto_pdf(m["data_movimentacao"])[:20],
+            _texto_pdf(m["tipo"]),
+            _texto_pdf(m["item_nome"])[:42],
+            _texto_pdf(m["tamanho"] or "-")[:8],
+            _texto_pdf(m["codigo_lote"])[:22],
+            _texto_pdf(f"{_fmt_num(m['quantidade_unidades'])} {m['unidade_consumo']}"),
+            _texto_pdf(m["destino_ou_origem"] or "-")[:38],
         ]
-        for val, (_, largura, max_c) in zip(valores_mov, mov_cols):
-            pdf.cell(largura, 6, _texto_pdf(_cortar(val, max_c)), border=1, align="L")
+        for (_, larg, ali), val in zip(mov_cols, m_vals):
+            pdf.cell(larg, 5.8, val, border=1, align=ali, fill=fill_row)
         pdf.ln()
 
-    pdf_bytes = bytes(pdf.output())
+    buf = io.BytesIO()
+    pdf.output(buf)
+    buf.seek(0)
     return Response(
-        pdf_bytes,
+        buf.getvalue(),
         mimetype="application/pdf",
         headers={"Content-Disposition": "attachment; filename=relatorio_estoque.pdf"},
     )
@@ -1073,5 +1136,4 @@ def exportar_pdf():
 inicializar_banco()
 
 if __name__ == "__main__":
-    is_debug = os.environ.get("FLASK_DEBUG", "0").lower() in ("1", "true", "yes")
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=is_debug)
+    app.run(debug=True)

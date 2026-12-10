@@ -69,14 +69,14 @@
             </div>
 
             <div class="col-md-3">
-              <label class="form-label">Unid. / Pacote</label>
+              <label class="form-label">Unid. / Pacote (até 3 dec.)</label>
               <input type="number" name="unidades_por_pacote" class="form-control"
-                     step="any" min="0.001" value="{{ item.unidades_por_pacote }}" required>
+                     step="0.001" min="0.001" value="{{ item.unidades_por_pacote | fmt_num }}" required>
             </div>
             <div class="col-md-3">
-              <label class="form-label">Estoque Mínimo</label>
+              <label class="form-label">Estoque Mínimo (até 3 dec.)</label>
               <input type="number" name="estoque_minimo" class="form-control"
-                     step="any" min="0" value="{{ item.estoque_minimo }}" required>
+                     step="0.001" min="0" value="{{ item.estoque_minimo | fmt_num }}" required>
             </div>
 
             <div class="col-12 d-flex gap-2 mt-3">

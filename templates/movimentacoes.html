@@ -17,7 +17,10 @@
               {% endfor %}
             </select>
           </div>
-          <div class="col-md-6"><label class="form-label">Quantidade</label><input type="number" min="1" name="quantidade" class="form-control" required></div>
+          <div class="col-md-6">
+            <label class="form-label">Quantidade (até 3 dec.)</label>
+            <input type="number" step="0.001" min="0.001" name="quantidade" class="form-control" required>
+          </div>
           <div class="col-md-6 d-flex align-items-end">
             <div class="form-check mb-2">
               <input class="form-check-input" type="checkbox" name="por_pacotes" id="porPacotes">
@@ -44,11 +47,14 @@
             <label class="form-label">Item</label>
             <select name="item_id" class="form-select" required>
               {% for i in itens_ativos %}
-                <option value="{{ i.id }}">[{{ i.codigo_sku }}] {{ i.nome }} — Saldo: {{ i.saldo_unidades }} {{ i.unidade_consumo }}</option>
+                <option value="{{ i.id }}">[{{ i.codigo_sku }}] {{ i.nome }} — Saldo: {{ i.saldo_unidades | fmt_num }} {{ i.unidade_consumo }}</option>
               {% endfor %}
             </select>
           </div>
-          <div class="col-md-6"><label class="form-label">Qtd. (em unid. de consumo)</label><input type="number" min="1" name="quantidade" class="form-control" required></div>
+          <div class="col-md-6">
+            <label class="form-label">Qtd. (em unid. de consumo, até 3 dec.)</label>
+            <input type="number" step="0.001" min="0.001" name="quantidade" class="form-control" required>
+          </div>
           <div class="col-md-6"><label class="form-label">Destino / Ala / Paciente</label><input name="destino_ou_origem" class="form-control" placeholder="Ex.: Ala B"></div>
           <div class="col-12"><label class="form-label">Observação</label><input name="observacao" class="form-control"></div>
           <div class="col-12"><button class="btn btn-dark w-100" type="submit">Confirmar Saída FEFO</button></div>
@@ -66,7 +72,7 @@
       {% for l in lotes_ativos %}
       <tr>
         <td>{{ l.item_nome }}</td><td>{{ l.tamanho or '-' }}</td><td>{{ l.codigo_lote }}</td>
-        <td>{{ l.quantidade_unidades }} {{ l.unidade_consumo }}</td><td>{{ l.data_validade or '-' }}</td><td>{{ l.origem }}</td>
+        <td>{{ l.quantidade_unidades | fmt_num }} {{ l.unidade_consumo }}</td><td>{{ l.data_validade or '-' }}</td><td>{{ l.origem }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -90,7 +96,7 @@
         <td>{{ m.item_nome }}</td>
         <td>{{ m.tamanho or '-' }}</td>
         <td>{{ m.codigo_lote }}</td>
-        <td>{{ m.quantidade_unidades }} {{ m.unidade_consumo }}</td>
+        <td>{{ m.quantidade_unidades | fmt_num }} {{ m.unidade_consumo }}</td>
         <td>{{ m.destino_ou_origem or '-' }}</td>
         <td>{{ m.usuario_nome or '-' }}</td>
         <td class="d-flex gap-1">

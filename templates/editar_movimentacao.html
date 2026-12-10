@@ -7,13 +7,14 @@
     <p class="mb-3">
       <strong>Item:</strong> {{ mov.item_nome }} {{ '(' + mov.tamanho + ')' if mov.tamanho else '' }} |
       <strong>Tipo:</strong> {{ mov.tipo }} |
-      <strong>Unidade:</strong> {{ mov.unidade_consumo }} (1 pct = {{ mov.unidades_por_pacote }} {{ mov.unidade_consumo }})
+      <strong>Unidade:</strong> {{ mov.unidade_consumo }} (1 pct = {{ mov.unidades_por_pacote | fmt_num }} {{ mov.unidade_consumo }})
     </p>
 
     <form method="post" class="row g-3">
       <div class="col-md-4">
-        <label class="form-label">Quantidade</label>
-        <input type="number" min="1" name="quantidade" class="form-control" value="{{ mov.quantidade_unidades }}" required>
+        <label class="form-label">Quantidade (até 3 casas decimais)</label>
+        <input type="number" step="0.001" min="0.001" name="quantidade" class="form-control"
+               value="{{ mov.quantidade_unidades | fmt_num }}" required>
       </div>
 
       {% if mov.tipo == 'ENTRADA' %}
